@@ -1,65 +1,150 @@
 <!DOCTYPE html>
+<!-- Euler's Formula 3D — Reference Library Edition -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Euler's Formula — Interactive 3D Visualization (Taylor Series Edition)</title>
+<title>Euler's Formula — Interactive 3D Visualization with Reference Library</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
+  :root {
+    --panel-bg: rgba(17,22,29,0.92);
+    --panel-solid: #0d1219;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+    --accent: #3b82f6;
+  }
+  body.light-bg {
+    --panel-bg: rgba(255,255,255,0.92);
+    --panel-solid: #f4f6f8;
+    --border: #c9d2dc;
+    --text: #16202c;
+    --muted: #5a6b7d;
+  }
   html, body { margin:0; padding:0; background:#0a0e14; height:100%; overflow:hidden; font-family: Inter, system-ui, sans-serif; }
-  #container { width:100%; height:100%; }
   input[type=range] { accent-color:#3b82f6; }
+
+  #appLayout { display:flex; width:100vw; height:100vh; overflow:hidden; }
+  #mainArea { position:relative; flex:1 1 auto; min-width:320px; height:100%; overflow:hidden; }
+  #container { width:100%; height:100%; }
+
+  .hud { color:var(--text); }
+  .hud-box { background:var(--panel-bg); border:1px solid var(--border); color:var(--text); }
+  .hud .muted { color:var(--muted); }
+
+  /* ---- Drag handle ---- */
+  #dragHandle {
+    flex:0 0 6px; cursor:col-resize; background:var(--border);
+    position:relative; z-index:20; transition:background 0.15s;
+  }
+  #dragHandle:hover, #dragHandle.dragging { background:var(--accent); }
+
+  /* ---- Reference panel ---- */
+  #refPanel {
+    flex:0 0 360px; height:100%; display:flex; flex-direction:column;
+    background:var(--panel-solid); border-left:1px solid var(--border);
+    color:var(--text); min-width:0; overflow:hidden;
+  }
+  #refPanel.collapsed { display:none; }
+  #refHeader { padding:12px 14px 8px; border-bottom:1px solid var(--border); }
+  #refSearch {
+    width:100%; box-sizing:border-box; margin-top:8px; padding:7px 10px;
+    background:var(--panel-bg); border:1px solid var(--border); border-radius:6px;
+    color:var(--text); font-size:13px; outline:none;
+  }
+  #refSearch:focus { border-color:var(--accent); }
+  #refBody { flex:1; overflow-y:auto; padding:10px 14px 20px; font-size:13px; line-height:1.65; }
+  #refBody::-webkit-scrollbar { width:8px; }
+  #refBody::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+  .ref-section { margin-bottom:6px; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .ref-section > h3 {
+    margin:0; padding:9px 12px; font-size:13px; font-weight:600; cursor:pointer;
+    background:var(--panel-bg); user-select:none; display:flex; justify-content:space-between; align-items:center;
+  }
+  .ref-section > h3::after { content:'▾'; color:var(--muted); font-size:11px; transition:transform 0.15s; }
+  .ref-section.closed > h3::after { transform:rotate(-90deg); }
+  .ref-section > .ref-content { padding:8px 12px 10px; }
+  .ref-section.closed > .ref-content { display:none; }
+  .ref-section.hidden-by-search { display:none; }
+
+  .ref-content p { margin:0 0 8px; }
+  .ref-content .formula {
+    font-family:'Courier New',monospace; background:var(--panel-bg);
+    border:1px solid var(--border); border-radius:6px; padding:6px 10px;
+    margin:6px 0; display:block; overflow-x:auto; white-space:nowrap;
+  }
+  .ref-content table { width:100%; border-collapse:collapse; margin:6px 0; font-size:12px; }
+  .ref-content th, .ref-content td { border:1px solid var(--border); padding:4px 7px; text-align:left; font-family:'Courier New',monospace; }
+  .ref-content th { color:var(--muted); font-family:Inter,system-ui,sans-serif; }
+  .ref-content ul { margin:4px 0 8px; padding-left:18px; }
+  .ref-content li { margin-bottom:3px; }
+  mark { background:#f59e0b; color:#111; border-radius:2px; padding:0 1px; }
+  #noResults { display:none; color:var(--muted); text-align:center; padding:24px 0; }
+
+  #refToggleBtn {
+    position:absolute; top:50%; right:0; transform:translateY(-50%); z-index:30;
+    background:var(--panel-bg); border:1px solid var(--border); border-right:none;
+    color:var(--text); border-radius:8px 0 0 8px; padding:14px 5px; cursor:pointer; font-size:12px;
+  }
+
+  .swatch { width:20px; height:20px; border-radius:5px; border:2px solid var(--border); cursor:pointer; padding:0; }
+  .swatch.active { border-color:var(--accent); }
 </style>
 </head>
 <body>
-  <div style="width:100vw;height:100vh;position:relative;background:#0a0e14;overflow:hidden;">
+<div id="appLayout">
+
+  <!-- ============ MAIN 3D AREA ============ -->
+  <div id="mainArea">
     <h1 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">3D visualization of Euler's formula showing a helix traced by e to the i x, glowing neon cosine, sine and unit-circle projections, RGB-coded axes, a Taylor series polynomial approximation that wraps onto the helix as more terms are added, and Euler's identity e to the i pi equals negative one.</h1>
 
-    <div id="container" style="width:100%;height:100%;"></div>
+    <div id="container"></div>
     <div id="loadMsg" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#8b98a5;font-size:13px;">Loading 3D engine…</div>
 
-    <div style="position:absolute;top:16px;left:16px;color:#e6edf3;pointer-events:none;">
+    <div class="hud" style="position:absolute;top:16px;left:16px;pointer-events:none;">
       <div style="font-size:18px;font-weight:600;">e<sup>ix</sup> = cos(x) + i&middot;sin(x)</div>
-      <div style="font-size:12px;color:#8b98a5;margin-top:2px;">Euler's Formula — Interactive 3D Helix (Taylor Series Edition)</div>
+      <div class="muted" style="font-size:12px;margin-top:2px;">Euler's Formula — Interactive 3D Helix (Reference Library Edition)</div>
     </div>
 
-    <div id="mathOverlay" style="position:absolute;top:64px;left:16px;color:#e6edf3;font-family:'Courier New',monospace;background:rgba(17,22,29,0.85);border:1px solid #2a3340;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;pointer-events:none;min-width:250px;">
+    <div id="mathOverlay" class="hud-box" style="position:absolute;top:64px;left:16px;font-family:'Courier New',monospace;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;pointer-events:none;min-width:250px;">
       <div>x = <span id="valX" style="color:#3399ff;">0.000</span> rad</div>
-      <div>cos(x) = <span id="valCos" style="color:#fff200;">1.000</span></div>
+      <div>cos(x) = <span id="valCos" style="color:#c9b700;">1.000</span></div>
       <div>sin(x) = <span id="valSin" style="color:#3399ff;">0.000</span></div>
-      <div style="margin-top:4px;padding-top:4px;border-top:1px solid #2a3340;">
-        e<sup>ix</sup> = <span id="valCos2" style="color:#fff200;">1.000</span> + <span id="valSin2" style="color:#3399ff;">0.000</span>i
+      <div style="margin-top:4px;padding-top:4px;border-top:1px solid var(--border);">
+        e<sup>ix</sup> = <span id="valCos2" style="color:#c9b700;">1.000</span> + <span id="valSin2" style="color:#3399ff;">0.000</span>i
       </div>
       <div id="eulerCallout" style="margin-top:4px;color:#ff5555;font-weight:600;opacity:0;transition:opacity 0.3s;">e<sup>iπ</sup> = -1 + 0i ✓</div>
-      <div id="taylorFormula" style="margin-top:6px;padding-top:6px;border-top:1px solid #2a3340;color:#ff9e2c;font-size:12px;display:none;"></div>
+      <div id="taylorFormula" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);color:#ff9e2c;font-size:12px;display:none;"></div>
     </div>
 
-    <div style="position:absolute;top:16px;right:16px;color:#e6edf3;font-size:13px;display:flex;align-items:center;gap:10px;">
+    <div class="hud" style="position:absolute;top:16px;right:16px;font-size:13px;display:flex;align-items:center;gap:10px;">
       <span style="font-weight:600;">@Astroilich</span>
-      <a href="https://www.instagram.com/astroilich/" target="_blank" rel="noopener noreferrer" style="color:#e6edf3;text-decoration:none;display:flex;align-items:center;" title="Instagram">
+      <a href="https://www.instagram.com/astroilich/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;display:flex;align-items:center;" title="Instagram">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
       </a>
-      <a href="https://www.facebook.com/profile.php?id=61585484730083" target="_blank" rel="noopener noreferrer" style="color:#e6edf3;text-decoration:none;display:flex;align-items:center;" title="Facebook">
+      <a href="https://www.facebook.com/profile.php?id=61585484730083" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;display:flex;align-items:center;" title="Facebook">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5 3.66 9.15 8.44 9.94v-7.03H7.9v-2.91h2.54V9.84c0-2.5 1.49-3.89 3.78-3.89 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.44 2.91h-2.34V22c4.78-.79 8.44-4.94 8.44-9.94Z"/></svg>
       </a>
     </div>
 
-    <div style="position:absolute;bottom:16px;left:16px;right:16px;background:rgba(17,22,29,0.92);border:1px solid #2a3340;border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:#e6edf3;font-size:13px;">
+    <div class="hud-box" style="position:absolute;bottom:16px;left:16px;right:16px;border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:13px;">
       <button id="playBtn" style="background:#3b82f6;color:white;border:none;border-radius:6px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer;">⏸ Pause</button>
 
       <div style="display:flex;align-items:center;gap:6px;">
-        <span style="color:#8b98a5;">Speed</span>
+        <span class="muted">Speed</span>
         <input id="speed" type="range" min="0.1" max="3" step="0.05" value="1" style="width:90px;">
       </div>
 
       <div style="display:flex;align-items:center;gap:6px;">
-        <span style="color:#8b98a5;">Frequency</span>
+        <span class="muted">Frequency</span>
         <input id="freq" type="range" min="0.5" max="4" step="0.5" value="1" style="width:90px;">
-        <span id="freqVal" style="color:#8b98a5;width:18px;">1</span>
+        <span id="freqVal" class="muted" style="width:18px;">1</span>
       </div>
 
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-        <input id="toggleCos" type="checkbox" checked> <span style="color:#fff200;">cos shadow (X-Z)</span>
+        <input id="toggleCos" type="checkbox" checked> <span style="color:#c9b700;">cos shadow (X-Z)</span>
       </label>
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
         <input id="toggleSin" type="checkbox" checked> <span style="color:#3399ff;">sin shadow (Y-Z)</span>
@@ -68,23 +153,209 @@
         <input id="toggleCircle" type="checkbox" checked> <span style="color:#c266ff;">unit circle (X-Y)</span>
       </label>
       <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-        <input id="toggleMath" type="checkbox" checked> <span style="color:#e6edf3;">numeric values</span>
+        <input id="toggleMath" type="checkbox" checked> <span>numeric values</span>
       </label>
 
-      <button id="resetBtn" style="background:#1f2733;color:#e6edf3;border:1px solid #2a3340;border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;">Reset Camera</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="muted">Background</span>
+        <input id="bgColor" type="color" value="#0a0e14" style="width:32px;height:24px;border:1px solid var(--border);border-radius:5px;background:transparent;cursor:pointer;padding:0 2px;" title="Pick background color">
+        <button class="swatch active" data-bg="#0a0e14" style="background:#0a0e14;" title="Midnight"></button>
+        <button class="swatch" data-bg="#000000" style="background:#000000;" title="Black"></button>
+        <button class="swatch" data-bg="#101830" style="background:#101830;" title="Deep blue"></button>
+        <button class="swatch" data-bg="#1a0a1e" style="background:#1a0a1e;" title="Plum"></button>
+        <button class="swatch" data-bg="#f2f4f7" style="background:#f2f4f7;" title="Light"></button>
+      </div>
+
+      <button id="resetBtn" class="hud-box" style="border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;">Reset Camera</button>
+      <button id="refBtn" class="hud-box" style="border-radius:6px;padding:7px 14px;font-size:13px;cursor:pointer;">📚 Reference</button>
     </div>
 
-    <div style="position:absolute;bottom:74px;left:16px;right:16px;background:rgba(17,22,29,0.92);border:1px solid #2a3340;border-radius:8px;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:#e6edf3;font-size:13px;">
+    <div class="hud-box" style="position:absolute;bottom:74px;left:16px;right:16px;border-radius:8px;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
         <input id="toggleTaylor" type="checkbox"> <span style="color:#ff9e2c;font-weight:600;">Taylor series approximation</span>
       </label>
       <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;">
-        <span style="color:#8b98a5;">Terms (N)</span>
+        <span class="muted">Terms (N)</span>
         <input id="taylorTerms" type="range" min="0" max="40" step="1" value="1" style="flex:1;accent-color:#ff9e2c;">
         <span id="taylorTermsVal" style="color:#ff9e2c;width:24px;text-align:right;">1</span>
       </div>
     </div>
+
+    <button id="refToggleBtn" title="Show reference panel" style="display:none;">📚</button>
   </div>
+
+  <!-- ============ DRAG HANDLE ============ -->
+  <div id="dragHandle" title="Drag to resize the reference panel"></div>
+
+  <!-- ============ REFERENCE PANEL ============ -->
+  <aside id="refPanel">
+    <div id="refHeader">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:15px;font-weight:600;">📚 Euler's Formula Reference</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:1px;">Search or browse the library</div>
+        </div>
+        <button id="refCloseBtn" title="Hide panel" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">✕</button>
+      </div>
+      <input id="refSearch" type="search" placeholder="Search: identity, Taylor, phasor, De Moivre…">
+    </div>
+
+    <div id="refBody">
+      <div id="noResults">No results — try another term.</div>
+
+      <div class="ref-section" data-keywords="formula statement definition complex exponential">
+        <h3>The Formula</h3>
+        <div class="ref-content">
+          <span class="formula">e<sup>ix</sup> = cos(x) + i·sin(x)</span>
+          <p>For any real number x, the complex exponential e<sup>ix</sup> is a point on the unit circle of the complex plane: its real part is cos(x) and its imaginary part is sin(x). As x grows, the point rotates counter-clockwise at unit angular speed — and plotted against x as a third axis, it traces the helix shown in this visualization.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="notation symbols meaning terms">
+        <h3>Notation &amp; Terms</h3>
+        <div class="ref-content">
+          <ul>
+            <li><b>e</b> ≈ 2.718281828… — Euler's number, base of the natural logarithm.</li>
+            <li><b>i</b> — the imaginary unit, defined by i² = −1.</li>
+            <li><b>x</b> — a real number, interpreted as an angle in <b>radians</b>.</li>
+            <li><b>cos(x), sin(x)</b> — the real and imaginary coordinates of the point.</li>
+            <li><b>|e<sup>ix</sup>| = 1</b> — the modulus is always 1: cos²(x) + sin²(x) = 1.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="identity pi euler's identity most beautiful equation minus one">
+        <h3>Euler's Identity</h3>
+        <div class="ref-content">
+          <span class="formula">e<sup>iπ</sup> + 1 = 0</span>
+          <p>Setting x = π gives cos(π) + i·sin(π) = −1 + 0i, so e<sup>iπ</sup> = −1. This single equation links the five most fundamental constants of mathematics — e, i, π, 1 and 0 — and is often called the most beautiful equation in mathematics. In the 3D scene it is marked by the red glowing sphere, half a turn around the helix.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="taylor series maclaurin derivation proof power series expansion factorial">
+        <h3>Derivation: Taylor Series</h3>
+        <div class="ref-content">
+          <p>Expand e<sup>z</sup>, cos(x) and sin(x) as Maclaurin series:</p>
+          <span class="formula">e<sup>z</sup> = 1 + z + z²/2! + z³/3! + z⁴/4! + …</span>
+          <p>Substitute z = ix and use i² = −1, i³ = −i, i⁴ = 1:</p>
+          <span class="formula">e<sup>ix</sup> = (1 − x²/2! + x⁴/4! − …) + i(x − x³/3! + x⁵/5! − …)</span>
+          <p>The even-power group is exactly the series for cos(x); the odd-power group is the series for sin(x). Hence e<sup>ix</sup> = cos(x) + i·sin(x).</p>
+          <p>The amber curve in the visualization draws the partial sum with N terms — watch it hug the helix longer and longer as N grows.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="derivative differential equation proof derivation calculus">
+        <h3>Derivation: Differential Equation</h3>
+        <div class="ref-content">
+          <p>Let f(x) = cos(x) + i·sin(x). Differentiating:</p>
+          <span class="formula">f′(x) = −sin(x) + i·cos(x) = i·f(x)</span>
+          <p>So f satisfies f′ = i·f with f(0) = 1 — the same initial value problem satisfied by e<sup>ix</sup>. By uniqueness of solutions, f(x) = e<sup>ix</sup>. Geometrically: the velocity of the moving point is always perpendicular to its position vector (multiplied by i = rotated 90°), which is precisely uniform circular motion.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="unit circle polar form geometry rotation argument modulus complex plane">
+        <h3>Unit Circle &amp; Polar Form</h3>
+        <div class="ref-content">
+          <p>Any complex number z = a + bi can be written in polar form:</p>
+          <span class="formula">z = r·e<sup>iθ</sup>,&nbsp; r = |z| = √(a² + b²),&nbsp; θ = atan2(b, a)</span>
+          <p>Multiplying complex numbers multiplies their moduli and <b>adds their angles</b> — multiplication by e<sup>iθ</sup> is a pure rotation by θ. The violet circle in the X-Y plane is this unit circle, and the white phasor arrow is the rotating vector e<sup>ix</sup>.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="key values table quadrant special angles pi/2 pi/4">
+        <h3>Key Values</h3>
+        <div class="ref-content">
+          <table>
+            <tr><th>x</th><th>e<sup>ix</sup></th><th>Point</th></tr>
+            <tr><td>0</td><td>1</td><td>(1, 0)</td></tr>
+            <tr><td>π/6</td><td>√3/2 + i/2</td><td>(0.866, 0.5)</td></tr>
+            <tr><td>π/4</td><td>√2/2 + i√2/2</td><td>(0.707, 0.707)</td></tr>
+            <tr><td>π/3</td><td>1/2 + i√3/2</td><td>(0.5, 0.866)</td></tr>
+            <tr><td>π/2</td><td>i</td><td>(0, 1)</td></tr>
+            <tr><td>π</td><td>−1</td><td>(−1, 0)</td></tr>
+            <tr><td>3π/2</td><td>−i</td><td>(0, −1)</td></tr>
+            <tr><td>2π</td><td>1</td><td>(1, 0)</td></tr>
+          </table>
+          <p>The function is periodic: e<sup>i(x+2π)</sup> = e<sup>ix</sup> — one full turn of the helix per 2π along the time axis.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="inverse cos sin exponential form trig identities hyperbolic sinh cosh">
+        <h3>Trig from Exponentials</h3>
+        <div class="ref-content">
+          <p>Combining e<sup>ix</sup> and e<sup>−ix</sup> isolates cosine and sine:</p>
+          <span class="formula">cos(x) = (e<sup>ix</sup> + e<sup>−ix</sup>) / 2</span>
+          <span class="formula">sin(x) = (e<sup>ix</sup> − e<sup>−ix</sup>) / 2i</span>
+          <p>These mirror the hyperbolic functions cosh(x) = (e<sup>x</sup>+e<sup>−x</sup>)/2 and sinh(x) = (e<sup>x</sup>−e<sup>−x</sup>)/2, giving the bridges cos(x) = cosh(ix) and i·sin(x) = sinh(ix).</p>
+          <p>Angle-addition formulas fall out of e<sup>i(a+b)</sup> = e<sup>ia</sup>·e<sup>ib</sup>:</p>
+          <span class="formula">cos(a+b) = cos a·cos b − sin a·sin b</span>
+          <span class="formula">sin(a+b) = sin a·cos b + cos a·sin b</span>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="de moivre theorem powers roots of unity nth root">
+        <h3>De Moivre &amp; Roots of Unity</h3>
+        <div class="ref-content">
+          <p>Raising to the n-th power multiplies the angle (De Moivre's theorem):</p>
+          <span class="formula">(cos x + i·sin x)<sup>n</sup> = cos(nx) + i·sin(nx)</span>
+          <p>The n solutions of z<sup>n</sup> = 1 — the <b>n-th roots of unity</b> — are equally spaced points on the unit circle:</p>
+          <span class="formula">z<sub>k</sub> = e<sup>2πik/n</sup>,&nbsp; k = 0, 1, …, n−1</span>
+          <p>They form the vertices of a regular n-gon and are the backbone of the discrete Fourier transform.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="applications physics engineering fourier signal phasor quantum wave AC alternating current">
+        <h3>Applications</h3>
+        <div class="ref-content">
+          <ul>
+            <li><b>Signal processing</b> — the Fourier transform decomposes signals into e<sup>iωt</sup> components; frequency analysis is built on this formula.</li>
+            <li><b>Electrical engineering</b> — AC circuit analysis uses phasors: a sinusoidal voltage becomes the complex number V·e<sup>iφ</sup>, turning differential equations into algebra.</li>
+            <li><b>Quantum mechanics</b> — wavefunctions evolve as e<sup>−iEt/ħ</sup>; phase is physical.</li>
+            <li><b>Control theory</b> — poles and stability live in the complex plane via e<sup>st</sup>.</li>
+            <li><b>Waves &amp; optics</b> — interference and diffraction add complex amplitudes e<sup>ikx</sup>.</li>
+            <li><b>Rotations</b> — 2D rotation by θ is multiplication by e<sup>iθ</sup>; quaternions extend the idea to 3D.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="history euler cotes bernoulli 1748 introductio biography">
+        <h3>History</h3>
+        <div class="ref-content">
+          <p>Leonhard Euler (1707–1783) published the formula in <i>Introductio in analysin infinitorum</i> (1748), deriving it from infinite series. Roger Cotes had found an equivalent logarithmic form, ln(cos x + i·sin x) = ix, in 1714, but Euler's exponential formulation and his systematic use of it transformed analysis.</p>
+          <p>Richard Feynman later called it "our jewel" and "the most remarkable formula in mathematics."</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="general exponential complex number a+bi magnitude growth spiral logarithm">
+        <h3>General Complex Exponential</h3>
+        <div class="ref-content">
+          <p>For a full complex exponent z = a + bi:</p>
+          <span class="formula">e<sup>a+bi</sup> = e<sup>a</sup>·(cos b + i·sin b)</span>
+          <p>The real part a controls the <b>magnitude</b> (growth or decay), the imaginary part b controls the <b>rotation</b>. With a ≠ 0 the helix becomes a logarithmic spiral — the shape behind damped oscillations e<sup>(−λ+iω)t</sup>.</p>
+          <p>It also defines the complex logarithm: ln(z) = ln|z| + i·arg(z), which is multi-valued because the angle is only defined up to 2π.</p>
+        </div>
+      </div>
+
+      <div class="ref-section" data-keywords="visualization guide helix axes colors legend controls how to read">
+        <h3>Reading This Visualization</h3>
+        <div class="ref-content">
+          <ul>
+            <li><b style="color:#ff2222;">Red axis</b> — Real part (cos x).</li>
+            <li><b style="color:#2266ff;">Blue axis</b> — Imaginary part (sin x).</li>
+            <li><b style="color:#22ff66;">Green axis</b> — the input x ("time").</li>
+            <li><b>White helix</b> — the curve e<sup>ix</sup> in 3D.</li>
+            <li><b style="color:#c9b700;">Yellow shadow</b> — projection onto the Real-Time plane: the cosine wave.</li>
+            <li><b style="color:#3399ff;">Blue shadow</b> — projection onto the Imaginary-Time plane: the sine wave.</li>
+            <li><b style="color:#c266ff;">Violet circle</b> — projection onto the complex plane: the unit circle.</li>
+            <li><b style="color:#ff9e2c;">Amber curve</b> — Taylor partial sum with N terms; increase N to watch it converge onto the helix.</li>
+            <li><b style="color:#ff5555;">Red sphere</b> — Euler's identity point e<sup>iπ</sup> = −1.</li>
+          </ul>
+          <p>Drag to orbit, scroll to zoom, right-drag to pan. Drag the divider on the left edge of this panel to resize it.</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
 
 <script>
 (function() {
@@ -107,8 +378,127 @@
     });
   });
 
+  // ==================== Reference panel: collapse, resize, search ====================
+  (function refPanelSetup() {
+    const panel = document.getElementById('refPanel');
+    const handle = document.getElementById('dragHandle');
+    const showBtn = document.getElementById('refToggleBtn');
+
+    function setCollapsed(collapsed) {
+      panel.classList.toggle('collapsed', collapsed);
+      handle.style.display = collapsed ? 'none' : '';
+      showBtn.style.display = collapsed ? '' : 'none';
+      window.dispatchEvent(new Event('resize'));
+    }
+    document.getElementById('refCloseBtn').addEventListener('click', function() { setCollapsed(true); });
+    showBtn.addEventListener('click', function() { setCollapsed(false); });
+    document.getElementById('refBtn').addEventListener('click', function() {
+      setCollapsed(!panel.classList.contains('collapsed'));
+    });
+
+    // --- Drag to resize ---
+    let dragging = false;
+    handle.addEventListener('mousedown', function(e) {
+      dragging = true;
+      handle.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      const w = Math.min(Math.max(window.innerWidth - e.clientX, 220), window.innerWidth * 0.6);
+      panel.style.flexBasis = w + 'px';
+      window.dispatchEvent(new Event('resize'));
+    });
+    document.addEventListener('mouseup', function() {
+      if (!dragging) return;
+      dragging = false;
+      handle.classList.remove('dragging');
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      window.dispatchEvent(new Event('resize'));
+    });
+    // Touch support for the divider
+    handle.addEventListener('touchstart', function(e) { dragging = true; e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', function(e) {
+      if (!dragging) return;
+      const x = e.touches[0].clientX;
+      const w = Math.min(Math.max(window.innerWidth - x, 220), window.innerWidth * 0.6);
+      panel.style.flexBasis = w + 'px';
+      window.dispatchEvent(new Event('resize'));
+    }, { passive: true });
+    document.addEventListener('touchend', function() { dragging = false; });
+
+    // --- Collapsible sections ---
+    document.querySelectorAll('.ref-section > h3').forEach(function(h) {
+      h.addEventListener('click', function() {
+        h.parentElement.classList.toggle('closed');
+      });
+    });
+
+    // --- Search with highlighting ---
+    const sections = Array.from(document.querySelectorAll('.ref-section'));
+    const noResults = document.getElementById('noResults');
+    // Remember original HTML so highlight marks can be cleared
+    sections.forEach(function(s) { s.dataset.originalHtml = s.innerHTML; });
+
+    function clearHighlights(section) {
+      if (section.innerHTML !== section.dataset.originalHtml) {
+        section.innerHTML = section.dataset.originalHtml;
+        section.querySelector('h3').addEventListener('click', function() {
+          section.classList.toggle('closed');
+        });
+      }
+    }
+
+    function highlight(section, query) {
+      const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT, null);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      const rx = new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      nodes.forEach(function(node) {
+        if (!rx.test(node.textContent)) return;
+        rx.lastIndex = 0;
+        const span = document.createElement('span');
+        span.innerHTML = node.textContent.replace(rx, '<mark>$1</mark>');
+        node.parentNode.replaceChild(span, node);
+      });
+    }
+
+    document.getElementById('refSearch').addEventListener('input', function(e) {
+      const q = e.target.value.trim().toLowerCase();
+      let anyVisible = false;
+      sections.forEach(function(s) {
+        clearHighlights(s);
+        if (!q) {
+          s.classList.remove('hidden-by-search');
+          anyVisible = true;
+          return;
+        }
+        const haystack = (s.textContent + ' ' + (s.dataset.keywords || '')).toLowerCase();
+        const match = haystack.indexOf(q) !== -1;
+        s.classList.toggle('hidden-by-search', !match);
+        if (match) {
+          s.classList.remove('closed');   // open matching sections so hits are visible
+          highlight(s, q);
+          anyVisible = true;
+        }
+      });
+      noResults.style.display = anyVisible ? 'none' : 'block';
+    });
+  })();
+
+  // ==================== 3D scene ====================
   function init() {
     const container = document.getElementById('container');
+    // If the page loads before layout settles (embedded panes, background tabs),
+    // the container can measure 0 — wait until it has real dimensions.
+    // setTimeout (not requestAnimationFrame) so the retry also runs in hidden tabs.
+    if (container.clientWidth === 0 || container.clientHeight === 0) {
+      setTimeout(init, 100);
+      return;
+    }
     const W = container.clientWidth, H = container.clientHeight;
 
     const scene = new THREE.Scene();
@@ -146,6 +536,29 @@
     const ZLEN = 4 * Math.PI;    // total length along time axis (2 full turns at freq=1)
     const SEGMENTS = 720;
     const MAX_TAYLOR_MAG = RADIUS * 4.5; // clamp so divergent partial sums don't fly off-screen
+
+    // ---- Background color control ----
+    // Additive-blended glow meshes wash out on light backgrounds, so the halo
+    // opacity is scaled down as the background gets brighter.
+    function applyBackground(hex) {
+      scene.background = new THREE.Color(hex);
+      document.body.style.background = hex;
+      const c = new THREE.Color(hex);
+      const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      document.body.classList.toggle('light-bg', luminance > 0.5);
+      document.querySelectorAll('.swatch').forEach(function(s) {
+        s.classList.toggle('active', s.dataset.bg.toLowerCase() === hex.toLowerCase());
+      });
+    }
+    document.getElementById('bgColor').addEventListener('input', function(e) {
+      applyBackground(e.target.value);
+    });
+    document.querySelectorAll('.swatch').forEach(function(s) {
+      s.addEventListener('click', function() {
+        applyBackground(s.dataset.bg);
+        document.getElementById('bgColor').value = s.dataset.bg;
+      });
+    });
 
     // ---- Axes (RGB convention: Real=red, Imaginary=blue, Time=green) ----
     function makeAxis(dir, length, color) {
@@ -576,12 +989,17 @@
     }
     animate();
 
-    window.addEventListener('resize', function() {
+    function onResize() {
       const w = container.clientWidth, h = container.clientHeight;
+      if (w === 0 || h === 0) return;
       camera.aspect = w/h;
       camera.updateProjectionMatrix();
       renderer.setSize(w,h);
-    });
+    }
+    window.addEventListener('resize', onResize);
+    // Also react to panel drag-resize / collapse via the container itself
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(container);
+    onResize();
   }
 })();
 </script>
